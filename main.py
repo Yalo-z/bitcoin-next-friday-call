@@ -1,35 +1,53 @@
 #!/usr/bin/env python3
-"""Bitcoin Next Friday: One Number, One Reason.
+"""Bitcoin next-Friday call: one exact number, one reason.
 
-Writes one line (at most 160 characters) to entry.txt in
-$MAKEFUN_OUTPUT_DIR, or /output when that variable is not set.
+Spot sat near $47.7k after a sharp weekly bounce, with the
+$48,288 high rejected twice. The call leans on stalled ETF
+outflows and short-covering into thin liquidity. Output goes
+to entry.txt under MAKEFUN_OUTPUT_DIR, falling back to /output.
 """
 
 import os
 from pathlib import Path
 
-# Call check: one exact number, one checkable reason (flows + level).
-LINE = '$49,240 next Friday: ETF outflows stalled, $48,288 was rejected twice, and short-covering into thin liquidity squeezes price before sellers reload at $50k.'
+CALL = (
+    "$49,240 next Friday: ETF outflows stalled, $48,288 was rejected "
+    "twice, and short-covering into thin liquidity squeezes price "
+    "before sellers reload at $50k."
+)
+MAX_CHARS = 160
 
 
-def check(line: str) -> str:
-    """Guard the entry: one unpadded line of 1-160 characters."""
-    if not 1 <= len(line) <= 160:
-        raise ValueError(f"entry must be 1-160 characters, got {len(line)}")
-    if "\n" in line or "\r" in line or "\t" in line:
-        raise ValueError("entry must be a single line")
-    if "  " in line:
-        raise ValueError("entry must not contain double spaces")
-    if line != line.strip() or not line.strip():
-        raise ValueError("entry must be unpadded and not only whitespace")
-    return line
+def validate(text):
+    """Reject anything that is not one tidy, unpadded line."""
+    problems = []
+    if not text or not text.strip():
+        problems.append("empty")
+    if len(text) > MAX_CHARS:
+        problems.append("too long")
+    if any(ch in text for ch in "\n\r\t"):
+        problems.append("not one line")
+    if "  " in text:
+        problems.append("double space")
+    if text != text.strip():
+        problems.append("padded")
+    if problems:
+        raise ValueError("invalid entry: " + ", ".join(problems))
+    return text
 
 
-def main() -> None:
-    line = check(LINE)
-    output_dir = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
-    output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "entry.txt").write_text(line, encoding="utf-8")
+def destination():
+    """Where the harness expects the entry file to land."""
+    folder = Path(os.environ.get("MAKEFUN_OUTPUT_DIR", "/output"))
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / "entry.txt"
+
+
+def main():
+    # Revision: validate before touching the filesystem, so a bad
+    # line never leaves a stale entry.txt behind.
+    line = validate(CALL)
+    destination().write_text(line, encoding="utf-8")
     print(line)
 
 
